@@ -1,0 +1,66 @@
+name: cds-backend-test
+
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cds_test -d cds_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend-test:
+    build:
+      context: .
+      target: test-runtime
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      APP_PORT: ${APP_PORT}
+      DATABASE_URL: ${DATABASE_URL}
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      QR_SECRET: ${QR_SECRET}
+      IDENTIFICATION_ENCRYPTION_KEY: ${IDENTIFICATION_ENCRYPTION_KEY}
+      UPLOAD_DIR: ${UPLOAD_DIR}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS}
+      QR_TTL_SECONDS: ${QR_TTL_SECONDS}
+      RATE_LIMIT_TTL_SECONDS: ${RATE_LIMIT_TTL_SECONDS}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_NOMBRE: ${ADMIN_NOMBRE}
+      ADMIN_APELLIDOS: ${ADMIN_APELLIDOS}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD}
+      SUPERADMIN_NOMBRE: ${SUPERADMIN_NOMBRE}
+      SUPERADMIN_APELLIDOS: ${SUPERADMIN_APELLIDOS}
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_test_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres_test_data:
+  backend_test_uploads:
