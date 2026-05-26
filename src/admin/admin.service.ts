@@ -206,6 +206,38 @@ export class AdminService {
     };
   }
 
+  async resetUserPassword(userId: string, admin: User) {
+    const user = await this.findUser(userId);
+    if (user.role === Role.admin || user.isSuperAdmin) {
+      throw new BadRequestException("Solo se permite recuperar contrasena de usuarios no administradores");
+    }
+    if (user.id === admin.id) {
+      throw new BadRequestException("No puedes recuperar tu propia contrasena desde este endpoint");
+    }
+
+    const temporaryPassword = this.buildTemporaryPassword();
+    const passwordHash = await argon2.hash(temporaryPassword, { type: argon2.argon2id });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash,
+          passwordChangeRequired: true
+        }
+      });
+      await tx.refreshSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() }
+      });
+    });
+
+    return {
+      message: `Contrasena temporal generada para ${user.nombreCompleto} ${user.apellidos}`,
+      temporary_password: temporaryPassword,
+      user_id: user.id
+    };
+  }
+
   async identificationFile(userId: string, admin: User, response: Response, meta: Meta) {
     const user = await this.findUser(userId);
     if (!user.identificationFilePath) throw new NotFoundException("Fotografia de identificacion no encontrada");
@@ -458,5 +490,18 @@ export class AdminService {
     ];
     const escape = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
     return [headers.join(","), ...rows.map((row) => headers.map((header) => escape(row[header])).join(","))].join("\r\n");
+  }
+
+  private buildTemporaryPassword() {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Mexico_City",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric"
+    }).formatToParts(new Date());
+    const day = parts.find((part) => part.type === "day")?.value ?? "01";
+    const month = parts.find((part) => part.type === "month")?.value ?? "01";
+    const year = parts.find((part) => part.type === "year")?.value ?? "1970";
+    return `${day}${month}${year}CDSL`;
   }
 }

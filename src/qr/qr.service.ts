@@ -40,21 +40,25 @@ export class QRService {
 
   async currentQrForAdmin() {
     const qr = await this.getOrCreateCurrentQr();
+    const qrUrl = this.qrLoginUrl(qr.code);
     return {
-      qr_image: await this.qrImage(qr.code),
+      qr_image: await this.qrImage(qrUrl),
       code: qr.code,
+      qr_url: qrUrl,
       expires_at: qr.expiresAt
     };
   }
 
   async currentQrForPublic() {
     const qr = await this.getOrCreateCurrentQr();
+    const qrUrl = this.qrLoginUrl(qr.code);
     const remainingSeconds = Math.max(0, Math.floor((qr.expiresAt.getTime() - Date.now()) / 1000));
     const insideCount = await this.prisma.user.count({ where: { isInside: true } });
     this.gateway.setInsideCount(insideCount);
     return {
       code: qr.code,
-      image: `data:image/png;base64,${await this.qrImage(qr.code)}`,
+      qr_url: qrUrl,
+      image: `data:image/png;base64,${await this.qrImage(qrUrl)}`,
       expires_at: qr.expiresAt,
       expires_in_seconds: remainingSeconds,
       refresh_interval: appEnv.qrTtlSeconds,
@@ -144,6 +148,12 @@ export class QRService {
   private async qrImage(data: string): Promise<string> {
     const dataUrl = await qrcode.toDataURL(data, { errorCorrectionLevel: "M", margin: 2 });
     return dataUrl.replace(/^data:image\/png;base64,/, "");
+  }
+
+  private qrLoginUrl(code: string): string {
+    const url = new URL(appEnv.qrLoginUrl);
+    url.searchParams.set("qr", code);
+    return url.toString();
   }
 
   private async broadcastScan(status: "success" | "failure") {

@@ -50,3 +50,13 @@ export class RefreshDto {
   @IsString()
   unused?: string;
 }
+
+export class ChangePasswordDto {
+  @IsString()
+  @MinLength(12)
+  current_password: string;
+
+  @IsString()
+  @MinLength(12)
+  new_password: string;
+}

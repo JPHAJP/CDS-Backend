@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, ForbiddenException, Get, Param, Post, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Controller, ForbiddenException, Get, Header, Param, Post, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
 import { Response } from "express";
@@ -17,6 +17,7 @@ export class UsersController {
   ) {}
 
   @Get("profile")
+  @Header("Cache-Control", "no-store")
   async profile(@CurrentUser() user: RequestWithUser["user"]) {
     const found = await this.prisma.user.findUniqueOrThrow({
       where: { id: user!.id },
@@ -70,6 +71,7 @@ export class UsersController {
     const file = await this.files.readPrivateFile(user.profilePhotoPath);
     response.setHeader("Content-Type", this.files.contentType(user.profilePhotoPath));
     response.setHeader("Cache-Control", "private, max-age=60");
+    response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     response.send(file);
   }
 }

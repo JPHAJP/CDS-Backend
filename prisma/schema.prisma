@@ -63,6 +63,7 @@ model User {
   authorizationInfo      String              @default("Pendiente de autorizacion") @map("authorization_info")
   identificationFilePath String?             @map("foto_identificacion_path") @db.VarChar(512)
   profilePhotoPath       String?             @map("profile_photo_path") @db.VarChar(512)
+  passwordChangeRequired Boolean             @default(false) @map("password_change_required")
   createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   authorizedAt           DateTime?           @map("authorized_at") @db.Timestamptz(6)
   unauthorizedAt         DateTime?           @map("unauthorized_at") @db.Timestamptz(6)

@@ -18,7 +18,7 @@ import { RequestWithUser } from "../common/types";
 import { appEnv } from "../config/env";
 import { userResponse } from "../users/user.presenter";
 import { CurrentUser, Public } from "./decorators";
-import { LoginDto, RegisterDto } from "./dto";
+import { ChangePasswordDto, LoginDto, RegisterDto } from "./dto";
 import { AuthService } from "./auth.service";
 import { CsrfService } from "./csrf.service";
 
@@ -79,6 +79,11 @@ export class AuthController {
   @Get("status")
   async status(@CurrentUser() user: RequestWithUser["user"]) {
     return this.auth.authStatus(user!.id);
+  }
+
+  @Post("change-password")
+  async changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: RequestWithUser["user"]) {
+    return this.auth.changePassword(user!.id, dto);
   }
 
   @Public()

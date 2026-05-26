@@ -9,6 +9,7 @@ export type AppEnv = {
   jwtAccessSecret: string;
   jwtRefreshSecret: string;
   qrSecret: string;
+  qrLoginUrl: string;
   identificationEncryptionKey: string;
   uploadDir: string;
   maxUploadBytes: number;
@@ -67,6 +68,7 @@ export function loadEnv(): AppEnv {
     jwtAccessSecret: strongSecret("JWT_ACCESS_SECRET"),
     jwtRefreshSecret: strongSecret("JWT_REFRESH_SECRET"),
     qrSecret: strongSecret("QR_SECRET"),
+    qrLoginUrl: process.env.QR_LOGIN_URL?.trim() || "https://cdslogin.jphajp.com/login",
     identificationEncryptionKey: strongSecret("IDENTIFICATION_ENCRYPTION_KEY"),
     uploadDir: process.env.UPLOAD_DIR?.trim() || "./uploads/identifications",
     maxUploadBytes: numberEnv("MAX_UPLOAD_BYTES", 5 * 1024 * 1024),

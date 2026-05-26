@@ -7,8 +7,8 @@ import { PrismaService } from "../common/prisma.service";
 import { appEnv } from "../config/env";
 import { AuditService } from "../audit/audit.service";
 import { FilesService } from "../files/files.service";
-import { accessLogResponse, accessStatus } from "../users/user.presenter";
-import { RegisterDto } from "./dto";
+import { accessLogResponse, accessStatus, userResponse } from "../users/user.presenter";
+import { ChangePasswordDto, RegisterDto } from "./dto";
 
 type RequestMeta = {
   ipAddress?: string;
@@ -199,6 +199,7 @@ export class AuthService {
       email: user.email,
       nombre_completo: user.nombreCompleto,
       is_super_admin: user.isSuperAdmin,
+      password_change_required: user.passwordChangeRequired,
       authorization_status: user.authorizationStatus,
       authorization_info: user.authorizationInfo,
       access_status: accessStatus(user),
@@ -211,6 +212,23 @@ export class AuthService {
       unauthorized_by_name: user.unauthorizedBy ? `${user.unauthorizedBy.nombreCompleto} ${user.unauthorizedBy.apellidos}` : null,
       message: this.statusMessage(user.authorizationStatus, user.authorizationInfo)
     };
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException("Usuario no encontrado");
+    const currentMatches = await argon2.verify(user.passwordHash, dto.current_password);
+    if (!currentMatches) throw new UnauthorizedException("La contrasena actual no es correcta");
+    if (dto.current_password === dto.new_password) {
+      throw new ConflictException("La nueva contrasena debe ser diferente a la actual");
+    }
+
+    const passwordHash = await argon2.hash(dto.new_password, { type: argon2.argon2id });
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash, passwordChangeRequired: false }
+    });
+    return userResponse(updated);
   }
 
   private statusMessage(status: string, info: string): string {

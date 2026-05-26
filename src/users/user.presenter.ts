@@ -33,6 +33,7 @@ export function userResponse(user: User, lastAccessLog?: LastAccessLog | null) {
     role: user.role,
     is_super_admin: user.isSuperAdmin,
     is_authorized: user.isAuthorized,
+    password_change_required: user.passwordChangeRequired,
     profile_photo_url: user.profilePhotoPath ? `/profile/photo/${user.id}` : null,
     access_status: accessStatus(user),
     authorization_status: user.authorizationStatus,

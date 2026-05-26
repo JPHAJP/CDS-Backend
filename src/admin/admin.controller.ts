@@ -71,6 +71,11 @@ export class AdminController {
     return this.admin.demoteAdmin(userId, dto, await this.adminUser(current!.id), this.meta(request));
   }
 
+  @Post("users/:userId/reset-password")
+  async resetPassword(@Param("userId") userId: string, @CurrentUser() current: RequestWithUser["user"]) {
+    return this.admin.resetUserPassword(userId, await this.adminUser(current!.id));
+  }
+
   @Get("users/:userId/identification")
   async identification(@Param("userId") userId: string, @CurrentUser() current: RequestWithUser["user"], @Req() request: Request, @Res() response: Response) {
     return this.admin.identificationFile(userId, await this.adminUser(current!.id), response, this.meta(request));

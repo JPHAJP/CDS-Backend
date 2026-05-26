@@ -20,7 +20,11 @@ async function bootstrap() {
       }
     })
   );
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" }
+    })
+  );
   app.use(cookieParser());
   app.enableCors({
     origin: appEnv.frontendOrigins,
