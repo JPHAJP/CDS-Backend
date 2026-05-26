@@ -43,6 +43,10 @@ export class RegisterDto {
 
   @IsIn(PUBLIC_ROLE_VALUES)
   role: (typeof PUBLIC_ROLE_VALUES)[number];
+
+  @IsOptional()
+  @IsString()
+  accepted_documents?: string;
 }
 
 export class RefreshDto {

@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import { AuditAction, Role, User } from "@prisma/client";
+import { AuditAction, RequiredDocumentKey, Role, User } from "@prisma/client";
 import * as argon2 from "argon2";
 import { createHash, randomBytes, randomUUID } from "crypto";
 import { PrismaService } from "../common/prisma.service";
@@ -14,6 +14,12 @@ type RequestMeta = {
   ipAddress?: string;
   userAgent?: string;
 };
+
+const REQUIRED_VOLUNTEER_DOCUMENTS: RequiredDocumentKey[] = [
+  "manual_voluntariado",
+  "aviso_privacidad_qr",
+  "reglamento_qr"
+];
 
 @Injectable()
 export class AuthService {
@@ -33,21 +39,37 @@ export class AuthService {
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) throw new ConflictException("El email ya esta registrado");
 
+    const acceptedDocuments = this.parseAcceptedDocuments(dto.accepted_documents);
+    if (dto.role === "voluntarios" && !this.hasRequiredVolunteerDocuments(acceptedDocuments)) {
+      throw new ForbiddenException("Para registro de voluntariado debes leer y aceptar todos los documentos obligatorios.");
+    }
+
     const filePath = await this.files.saveIdentification(file);
     try {
       const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
-      const user = await this.prisma.user.create({
-        data: {
-          email,
-          passwordHash,
-          nombreCompleto: dto.nombre_completo.trim(),
-          apellidos: dto.apellidos.trim(),
-          direccion: dto.direccion.trim(),
-          edad: dto.edad,
-          telefono: dto.telefono.trim(),
-          role: dto.role as Role,
-          identificationFilePath: filePath
+      const user = await this.prisma.$transaction(async (tx) => {
+        const createdUser = await tx.user.create({
+          data: {
+            email,
+            passwordHash,
+            nombreCompleto: dto.nombre_completo.trim(),
+            apellidos: dto.apellidos.trim(),
+            direccion: dto.direccion.trim(),
+            edad: dto.edad,
+            telefono: dto.telefono.trim(),
+            role: dto.role as Role,
+            identificationFilePath: filePath
+          }
+        });
+        if (dto.role === "voluntarios") {
+          await tx.userDocumentAcceptance.createMany({
+            data: REQUIRED_VOLUNTEER_DOCUMENTS.map((documentKey) => ({
+              userId: createdUser.id,
+              documentKey
+            }))
+          });
         }
+        return createdUser;
       });
       await this.audit.log({
         action: AuditAction.user_registered,
@@ -239,5 +261,21 @@ export class AuthService {
 
   private hashToken(token: string): string {
     return createHash("sha256").update(token).digest("hex");
+  }
+
+  private parseAcceptedDocuments(raw: string | undefined): RequiredDocumentKey[] {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const valid = parsed.filter((item): item is RequiredDocumentKey => REQUIRED_VOLUNTEER_DOCUMENTS.includes(item as RequiredDocumentKey));
+      return [...new Set(valid)];
+    } catch {
+      return [];
+    }
+  }
+
+  private hasRequiredVolunteerDocuments(acceptedDocuments: RequiredDocumentKey[]): boolean {
+    return REQUIRED_VOLUNTEER_DOCUMENTS.every((requiredDocument) => acceptedDocuments.includes(requiredDocument));
   }
 }

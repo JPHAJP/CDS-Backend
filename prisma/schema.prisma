@@ -29,6 +29,12 @@ enum AccessType {
   exit
 }
 
+enum RequiredDocumentKey {
+  manual_voluntariado
+  aviso_privacidad_qr
+  reglamento_qr
+}
+
 enum AuditAction {
   login_success
   login_failed
@@ -81,6 +87,7 @@ model User {
   auditTargetLogs        AuditLog[]          @relation("AuditTarget")
   authorizationEvents    AuthorizationEvent[] @relation("AuthorizationTarget")
   authorizationActions   AuthorizationEvent[] @relation("AuthorizationActor")
+  documentAcceptances    UserDocumentAcceptance[]
 
   @@index([role])
   @@index([authorizationStatus])
@@ -89,6 +96,20 @@ model User {
   @@index([authorizedById])
   @@index([unauthorizedById])
   @@map("users")
+}
+
+model UserDocumentAcceptance {
+  id          String              @id @default(uuid()) @db.Uuid
+  userId      String              @map("user_id") @db.Uuid
+  documentKey RequiredDocumentKey @map("document_key")
+  acceptedAt  DateTime            @default(now()) @map("accepted_at") @db.Timestamptz(6)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, documentKey])
+  @@index([userId])
+  @@map("user_document_acceptances")
 }
 
 model RefreshSession {
