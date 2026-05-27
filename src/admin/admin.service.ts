@@ -460,15 +460,39 @@ export class AdminService {
 
   private dateRange(date?: string, dateFrom?: string, dateTo?: string) {
     if (dateFrom || dateTo) {
-      const from = dateFrom ? new Date(`${dateFrom}T00:00:00.000Z`) : new Date("1970-01-01T00:00:00.000Z");
-      const to = dateTo ? new Date(`${dateTo}T23:59:59.999Z`) : new Date();
-      if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) throw new BadRequestException("Formato de fecha invalido. Use YYYY-MM-DD");
+      const from = dateFrom ? this.mexicoDayRangeUtc(dateFrom).start : new Date("1970-01-01T00:00:00.000Z");
+      const to = dateTo ? this.mexicoDayRangeUtc(dateTo).end : new Date();
       return { start: from, end: to };
     }
-    const base = date ? new Date(`${date}T00:00:00.000Z`) : new Date();
-    if (Number.isNaN(base.getTime())) throw new BadRequestException("Formato de fecha invalido. Use YYYY-MM-DD");
-    const start = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), 0, 0, 0, 0));
-    const end = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), 23, 59, 59, 999));
+
+    if (!date) {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
+      return this.mexicoDayRangeUtc(today);
+    }
+
+    return this.mexicoDayRangeUtc(date);
+  }
+
+  private mexicoDayRangeUtc(dateInput: string) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateInput);
+    if (!match) throw new BadRequestException("Formato de fecha invalido. Use YYYY-MM-DD");
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const dayCheck = new Date(Date.UTC(year, month - 1, day));
+    if (
+      Number.isNaN(dayCheck.getTime()) ||
+      dayCheck.getUTCFullYear() !== year ||
+      dayCheck.getUTCMonth() !== month - 1 ||
+      dayCheck.getUTCDate() !== day
+    ) {
+      throw new BadRequestException("Formato de fecha invalido. Use YYYY-MM-DD");
+    }
+
+    // The dashboard operates in America/Mexico_City time (UTC-06:00).
+    const start = new Date(Date.UTC(year, month - 1, day, 6, 0, 0, 0));
+    const end = new Date(Date.UTC(year, month - 1, day + 1, 5, 59, 59, 999));
     return { start, end };
   }
 
