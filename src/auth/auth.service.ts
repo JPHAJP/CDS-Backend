@@ -15,7 +15,7 @@ type RequestMeta = {
   userAgent?: string;
 };
 
-const REQUIRED_VOLUNTEER_DOCUMENTS: RequiredDocumentKey[] = [
+const REQUIRED_REGISTRATION_DOCUMENTS: RequiredDocumentKey[] = [
   "manual_voluntariado",
   "aviso_privacidad_qr",
   "reglamento_qr"
@@ -40,8 +40,8 @@ export class AuthService {
     if (existing) throw new ConflictException("El email ya esta registrado");
 
     const acceptedDocuments = this.parseAcceptedDocuments(dto.accepted_documents);
-    if (dto.role === "voluntarios" && !this.hasRequiredVolunteerDocuments(acceptedDocuments)) {
-      throw new ForbiddenException("Para registro de voluntariado debes leer y aceptar todos los documentos obligatorios.");
+    if (!this.hasRequiredRegistrationDocuments(acceptedDocuments)) {
+      throw new ForbiddenException("Debes leer y aceptar todos los documentos obligatorios para completar el registro.");
     }
 
     const filePath = await this.files.saveIdentification(file);
@@ -61,14 +61,12 @@ export class AuthService {
             identificationFilePath: filePath
           }
         });
-        if (dto.role === "voluntarios") {
-          await tx.userDocumentAcceptance.createMany({
-            data: REQUIRED_VOLUNTEER_DOCUMENTS.map((documentKey) => ({
-              userId: createdUser.id,
-              documentKey
-            }))
-          });
-        }
+        await tx.userDocumentAcceptance.createMany({
+          data: REQUIRED_REGISTRATION_DOCUMENTS.map((documentKey) => ({
+            userId: createdUser.id,
+            documentKey
+          }))
+        });
         return createdUser;
       });
       await this.audit.log({
@@ -268,14 +266,14 @@ export class AuthService {
     try {
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
-      const valid = parsed.filter((item): item is RequiredDocumentKey => REQUIRED_VOLUNTEER_DOCUMENTS.includes(item as RequiredDocumentKey));
+      const valid = parsed.filter((item): item is RequiredDocumentKey => REQUIRED_REGISTRATION_DOCUMENTS.includes(item as RequiredDocumentKey));
       return [...new Set(valid)];
     } catch {
       return [];
     }
   }
 
-  private hasRequiredVolunteerDocuments(acceptedDocuments: RequiredDocumentKey[]): boolean {
-    return REQUIRED_VOLUNTEER_DOCUMENTS.every((requiredDocument) => acceptedDocuments.includes(requiredDocument));
+  private hasRequiredRegistrationDocuments(acceptedDocuments: RequiredDocumentKey[]): boolean {
+    return REQUIRED_REGISTRATION_DOCUMENTS.every((requiredDocument) => acceptedDocuments.includes(requiredDocument));
   }
 }
