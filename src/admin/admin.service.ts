@@ -133,9 +133,12 @@ export class AdminService {
     await this.audit.log({
       action: AuditAction.user_rejected,
       actorUserId: admin.id,
-      targetUserId: userId,
       ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent
+      userAgent: meta.userAgent,
+      metadata: {
+        rejected_user_id: userId,
+        rejected_user_email: user.email
+      }
     });
     return { message: `Usuario ${user.nombreCompleto} ${user.apellidos} rechazado y eliminado exitosamente.` };
   }
